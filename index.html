@@ -1,1 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Soda Cáustica (NaOH)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Fondo Industrial Executive con textura sutil de puntos */
+        body {
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
+            background-size: 20px 20px;
+            color: #0f172a;
+            min-height: 100vh;
+        }
+
+        .exec-card {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -4px rgba(15, 23, 42, 0.06);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .exec-card:hover {
+            box-shadow: 0 4px 6px rgba(15, 23, 42, 0.04), 0 14px 28px -6px rgba(15, 23, 42, 0.09);
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Ocultar flechas nativas de inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-sky-100 selection:text-slate-900 pb-14">
+
+    <!-- Notificación Toast (sin alert) -->
+    <div id="toast" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex justify-center sm:justify-end">
+        <div class="bg-slate-900 text-white border border-slate-700/80 rounded-xl px-4 py-3 flex items-center gap-2.5 shadow-2xl w-full sm:w-auto justify-center sm:justify-start">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="toast-msg" class="text-xs sm:text-sm font-medium">Valores restaurados</span>
+        </div>
+    </div>
+
+    <!-- Encabezado Ejecutivo Superior -->
+    <header class="bg-[#0f172a] text-white border-b border-slate-800 shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4">
+            <!-- Título + Subtítulo + Restaurar -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-sky-500/25 to-sky-600/10 border border-sky-400/30 flex items-center justify-center shrink-0 shadow-inner">
+                        <i data-lucide="flask-conical" class="w-4 h-4 sm:w-5 sm:h-5 text-sky-400"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-white leading-tight truncate sm:whitespace-normal">Calculadora de Soda Cáustica (NaOH)</h1>
+                        <p class="text-[11px] sm:text-xs text-slate-400 font-medium mt-0.5">Control de dosificación por tanque</p>
+                    </div>
+                </div>
+
+                <button onclick="restoreDefaults()" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-sky-400"></i>
+                    Restaurar valores
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal: Grid de 3 Tanques -->
+    <main class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 sm:pt-8">
+        <div id="tanks-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            <!-- Tarjetas generadas dinámicamente -->
+        </div>
+    </main>
+
+    <script>
+        // Valores preconfigurados de Tanque 1, Tanque 2 y Tanque 3
+        const INITIAL_TANKS = [
+            { id: 1, name: 'Tanque 1', volumeM3: 26.7, currentPct: 1.3, targetPct: 1.5 },
+            { id: 2, name: 'Tanque 2', volumeM3: 27.7, currentPct: 2.1, targetPct: 1.8 },
+            { id: 3, name: 'Tanque 3', volumeM3: 27.1, currentPct: 2.2, targetPct: 2.0 },
+        ];
+
+        let tanks = JSON.parse(JSON.stringify(INITIAL_TANKS));
+        let toastTimeout;
+
+        // Mostrar notificación temporal
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2400);
+        }
+
+        // Cambio en selector de Soda Madre
+        function onPresetChange() {
+            const preset = document.getElementById('mother-preset').value;
+            const concInput = document.getElementById('mother-conc');
+            const densInput = document.getElementById('mother-density');
+
+            if (preset === '50_liq') {
+                concInput.value = 50;
+                densInput.value = 1.52;
+            } else if (preset === '30_liq') {
+                concInput.value = 30;
+                densInput.value = 1.33;
+            } else if (preset === '99_esc') {
+                concInput.value = 99;
+                densInput.value = 1.00;
+            }
+            recalculateAll();
+        }
+
+        // Si el usuario edita concentración o densidad manualmente, pasar a "Personalizada"
+        function onCustomMotherInput() {
+            document.getElementById('mother-preset').value = 'custom';
+            recalculateAll();
+        }
+
+        // Restaurar todos los valores iniciales
+        function restoreDefaults() {
+            tanks = JSON.parse(JSON.stringify(INITIAL_TANKS));
+            renderTanks();
+            recalculateAll();
+            showToast('Valores iniciales restaurados');
+        }
+
+        // Determinar estado visual del tanque (OK, BAJO, ALTO)
+        function getTankStatus(current, target) {
+            const diff = current - target;
+            if (diff > 0.001) {
+                return {
+                    label: 'ALTO',
+                    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 ring-1 ring-inset ring-sky-600/10',
+                    dotClass: 'bg-sky-500',
+                    barColor: 'bg-sky-500',
+                    topAccent: 'bg-[#0284c7]',
+                    hint: 'Sobre objetivo'
+                };
+            } else if (diff < -0.001) {
+                return {
+                    label: 'BAJO',
+                    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 ring-1 ring-inset ring-amber-600/10',
+                    dotClass: 'bg-amber-500',
+                    barColor: 'bg-amber-500',
+                    topAccent: 'bg-[#f59e0b]',
+                    hint: ''
+                };
+            } else {
+                return {
+                    label: 'OK',
+                    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-1 ring-inset ring-emerald-600/10',
+                    dotClass: 'bg-emerald-500',
+                    barColor: 'bg-emerald-500',
+                    topAccent: 'bg-[#10b981]',
+                    hint: 'En objetivo'
+                };
+            }
+        }
+
+        // Calcular litros de soda a agregar mediante Regla de 3 simple
+        function calculateTankDosage(tank) {
+            const diff = tank.targetPct - tank.currentPct;
+            const volumeLiters = tank.volumeM3 * 1000;
+            const litersToAdd = diff > 0.0001 ? (diff * volumeLiters) / 100 : 0;
+            return { diff, volumeLiters, litersToAdd };
+        }
+
+        // Calcular posiciones en porcentaje para la barra comparativa con marcador de objetivo
+        function getBarPositions(current, target) {
+            const scaleMax = Math.max(target * 1.35, current * 1.15, 1);
+            const currentPos = Math.min(Math.max((current / scaleMax) * 100, 0), 100);
+            const targetPos = Math.min(Math.max((target / scaleMax) * 100, 0), 98);
+            return { currentPos, targetPos };
+        }
+
+        // Renderizar tarjetas de Tanques 1, 2 y 3
+        function renderTanks() {
+            const grid = document.getElementById('tanks-grid');
+            grid.innerHTML = '';
+
+            tanks.forEach((tank, idx) => {
+                const status = getTankStatus(tank.currentPct, tank.targetPct);
+                const { currentPos, targetPos } = getBarPositions(tank.currentPct, tank.targetPct);
+
+                const card = document.createElement('section');
+                card.id = `tank-card-${idx}`;
+                card.className = 'exec-card rounded-2xl overflow-hidden flex flex-col';
+
+                card.innerHTML = `
+                    <!-- Franja superior de estado -->
+                    <div id="tank-accent-${idx}" class="h-1.5 w-full transition-colors duration-300 ${status.topAccent}"></div>
+
+                    <div class="p-4 sm:p-6 flex flex-col flex-1 gap-4 sm:gap-5">
+                        <!-- Cabecera del Tanque -->
+                        <div class="flex items-center justify-between gap-3">
+                            <h2 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">${tank.name}</h2>
+                            <span id="tank-badge-${idx}" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider rounded-full border shrink-0 ${status.badgeClass}">
+                                <span id="tank-dot-${idx}" class="w-1.5 h-1.5 rounded-full ${status.dotClass}"></span>
+                                <span id="tank-label-${idx}">${status.label}</span>
+                            </span>
+                        </div>
+
+                        <!-- Barra horizontal comparativa con línea marcadora de Objetivo -->
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] sm:text-xs">
+                                <span class="text-slate-500 font-medium">Actual: <strong id="tank-bar-cur-${idx}" class="font-mono text-slate-900 tabular-nums">${tank.currentPct.toFixed(2)}%</strong></span>
+                                <span class="text-slate-500 font-medium">Objetivo: <strong id="tank-bar-tgt-${idx}" class="font-mono text-slate-700 tabular-nums">${tank.targetPct.toFixed(2)}%</strong></span>
+                            </div>
+                            <div class="relative w-full h-3 bg-slate-100 rounded-full border border-slate-200/80 overflow-visible">
+                                <div class="w-full h-full rounded-full overflow-hidden">
+                                    <div id="tank-bar-${idx}" class="h-full rounded-full transition-all duration-300 ${status.barColor}" style="width: ${currentPos}%"></div>
+                                </div>
+                                <!-- Marcador vertical del % Objetivo -->
+                                <div id="tank-marker-${idx}" class="absolute -top-1 -bottom-1 w-0.5 bg-slate-900 rounded-full shadow-sm transition-all duration-300" style="left: ${targetPos}%" title="Objetivo: ${tank.targetPct.toFixed(2)}%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Inputs editables con unidades integradas -->
+                        <div class="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2.5 sm:gap-3">
+                            <div>
+                                <label class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 font-bold">Volumen</label>
+                                <div class="relative">
+                                    <input type="number" step="0.1" min="0" value="${tank.volumeM3}"
+                                        oninput="updateTankValue(${idx}, 'volumeM3', this.value)"
+                                        class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl pl-3 pr-8 py-2.5 text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-4 focus:ring-sky-500/10 transition-all">
+                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-medium text-slate-400 pointer-events-none">m³</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 font-bold">% Actual</label>
+                                <div class="relative">
+                                    <input type="number" step="0.1" min="0" max="100" value="${tank.currentPct}"
+                                        oninput="updateTankValue(${idx}, 'currentPct', this.value)"
+                                        class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl pl-3 pr-7 py-2.5 text-sm font-mono font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-4 focus:ring-sky-500/10 transition-all">
+                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">%</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase tracking-wider text-slate-500 mb-1.5 font-bold">% Objetivo</label>
+                                <div class="relative">
+                                    <input type="number" step="0.1" min="0" max="100" value="${tank.targetPct}"
+                                        oninput="updateTankValue(${idx}, 'targetPct', this.value)"
+                                        class="w-full bg-slate-50/80 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl pl-3 pr-7 py-2.5 text-sm font-mono font-bold text-sky-700 tabular-nums focus:outline-none focus:ring-4 focus:ring-sky-500/10 transition-all">
+                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400 pointer-events-none">%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel de Resultado de Alto Contraste -->
+                        <div class="mt-auto rounded-xl bg-slate-900 text-white p-4 sm:p-5 text-center border border-slate-800 shadow-inner">
+                            <p class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Litros de soda a agregar</p>
+                            <p id="tank-liters-${idx}" class="text-3xl sm:text-4xl font-mono font-bold tracking-tight mt-1.5 tabular-nums text-white">0.0 L</p>
+                            <p id="tank-hint-${idx}" class="text-[11px] font-medium mt-1.5 min-h-[16px] text-slate-400 break-words"></p>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateTankValue(idx, field, value) {
+            const num = parseFloat(value);
+            tanks[idx][field] = isNaN(num) || num < 0 ? 0 : num;
+            recalculateAll();
+        }
+
+        function recalculateAll() {
+            tanks.forEach((tank, idx) => {
+                const { diff, volumeLiters, litersToAdd } = calculateTankDosage(tank);
+                const status = getTankStatus(tank.currentPct, tank.targetPct);
+                const { currentPos, targetPos } = getBarPositions(tank.currentPct, tank.targetPct);
+
+                const accent = document.getElementById(`tank-accent-${idx}`);
+                if (accent) accent.className = `h-1.5 w-full transition-colors duration-300 ${status.topAccent}`;
+
+                const badge = document.getElementById(`tank-badge-${idx}`);
+                if (badge) badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider rounded-full border ${status.badgeClass}`;
+
+                const dot = document.getElementById(`tank-dot-${idx}`);
+                if (dot) dot.className = `w-1.5 h-1.5 rounded-full ${status.dotClass}`;
+
+                const label = document.getElementById(`tank-label-${idx}`);
+                if (label) label.textContent = status.label;
+
+                const bar = document.getElementById(`tank-bar-${idx}`);
+                if (bar) {
+                    bar.style.width = `${currentPos}%`;
+                    bar.className = `h-full rounded-full transition-all duration-300 ${status.barColor}`;
+                }
+
+                const marker = document.getElementById(`tank-marker-${idx}`);
+                if (marker) {
+                    marker.style.left = `${targetPos}%`;
+                    marker.title = `Objetivo: ${tank.targetPct.toFixed(2)}%`;
+                }
+
+                const barCur = document.getElementById(`tank-bar-cur-${idx}`);
+                if (barCur) barCur.textContent = `${tank.currentPct.toFixed(2)}%`;
+
+                const barTgt = document.getElementById(`tank-bar-tgt-${idx}`);
+                if (barTgt) barTgt.textContent = `${tank.targetPct.toFixed(2)}%`;
+
+                const litersEl = document.getElementById(`tank-liters-${idx}`);
+                if (litersEl) {
+                    litersEl.textContent = `${litersToAdd.toFixed(1)} L`;
+                    litersEl.className = litersToAdd > 0
+                        ? 'text-3xl sm:text-4xl font-mono font-bold tracking-tight mt-1.5 tabular-nums text-amber-400'
+                        : 'text-3xl sm:text-4xl font-mono font-bold tracking-tight mt-1.5 tabular-nums text-slate-300';
+                }
+
+                const hintEl = document.getElementById(`tank-hint-${idx}`);
+                if (hintEl) {
+                    if (litersToAdd > 0) {
+                        hintEl.textContent = '';
+                        hintEl.className = 'text-[11px] font-medium mt-1.5 min-h-[16px] text-slate-400';
+                    } else {
+                        hintEl.textContent = status.hint;
+                        hintEl.className = status.label === 'ALTO'
+                            ? 'text-[11px] font-medium mt-1.5 min-h-[16px] text-sky-400'
+                            : 'text-[11px] font-medium mt-1.5 min-h-[16px] text-emerald-400';
+                    }
+                }
+            });
+        }
+
+        // Inicialización
+        window.onload = function () {
+            lucide.createIcons();
+            renderTanks();
+            recalculateAll();
+        };
+    </script>
+</body>
+</html>
